@@ -8,5 +8,3 @@ tests/run_tests
 __pycache__/
 *.cia
 romfs/voz/
-twitter-stats/cache/
-twitter-stats/datos.json
