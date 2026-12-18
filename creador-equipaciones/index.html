@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creador de equipaciones para Wikipedia</title>
+<meta name="claude:search" content="Herramienta para diseñar equipaciones de fútbol y generar el wikitexto de la plantilla Camisetas (o Football kit) usado en los artículos de historia del uniforme de Wikipedia. Se eligen colores y patrones de mangas, cuerpo, pantalón y medias, se ordenan por temporada y por tipo de uniforme, y se copia el código listo para pegar. También importa wikitexto existente y genera la tabla de proveedores y patrocinadores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15171a,#eceef1);--mute:light-dark(#5b6068,#a3a8b0);--line:light-dark(#d9dce1,#2e3238);--panel:light-dark(#f3f5f8,#1b1e23);--acc:light-dark(#2a5bd7,#7fa4ff);--band:light-dark(#15171a,#0b0c0e);--bandink:#fff;--sel:light-dark(#ffd23f,#ffd23f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:30px;margin-bottom:12px}h3{font-size:20px}
+header{background:var(--band);color:var(--bandink);padding:22px 16px 18px}
+header p{margin:6px 0 0;color:#c5c9d0;max-width:70ch}
+header a{color:#9fbaff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+section{padding:28px 0;border-bottom:1px solid var(--line)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:root:not([data-theme=light]) button.pri{color:light-dark(#fff,#0b0c0e)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.card:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],select,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;width:100%}
+textarea{font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+label{font-size:14px;font-weight:600;color:var(--mute);display:block;margin-bottom:4px}
+.editor{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
+@media(max-width:820px){.editor{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border-radius:14px;padding:24px;display:flex;flex-direction:column;align-items:center;gap:12px;position:sticky;top:12px}
+@media(max-width:820px){.stage{position:static}}
+.stage .kit{width:min(100%,300px)}
+.stage .cap{font-family:"Barlow Condensed",sans-serif;font-size:24px;text-align:center;line-height:1.1}
+.kit{position:relative;aspect-ratio:100/115;width:100%}
+.kit>div{position:absolute}
+.kit img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.kit .mask{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.kit img.base,.kit img.pat{display:none}
+.kit img.pat.ok{display:block}
+.commons .kit img.base{display:block}
+.commons .kit .mask{display:none}
+.r-la{left:0;top:0;width:31%;height:51.3%}
+.r-b{left:31%;top:0;width:38%;height:51.3%}
+.r-ra{left:69%;top:0;width:31%;height:51.3%}
+.r-sh{left:0;top:51.3%;width:100%;height:31.3%}
+.r-so{left:0;top:82.6%;width:100%;height:17.4%}
+.parts{display:grid;gap:10px}
+.part{display:grid;grid-template-columns:7.5em 52px minmax(0,7em) minmax(0,1fr);gap:8px;align-items:center;padding:8px 10px;background:var(--panel);border-radius:10px}
+.part b{font-weight:600}
+.part input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--bg);cursor:pointer}
+@media(max-width:560px){.part{grid-template-columns:minmax(0,1fr) 52px minmax(0,7em)}.part .pin{grid-column:1/-1}}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>div{flex:1 1 160px}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);font-weight:500;min-height:44px;margin:0}
+.chk input{width:20px;height:20px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.sec{margin-bottom:22px}
+.sec h3{margin-bottom:10px;display:flex;gap:10px;align-items:baseline}
+.sec h3 small{font:500 14px Barlow,sans-serif;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.card{border:2px solid transparent;border-radius:10px;padding:8px 6px 6px;background:var(--panel);cursor:pointer;text-align:center;font-size:13px;line-height:1.25}
+.card.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
+.card .kit{width:80px;margin:0 auto 4px}
+.empty{color:var(--mute);font-size:15px;padding:10px 0}
+.out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:820px){.out{grid-template-columns:minmax(0,1fr)}}
+.out textarea{min-height:360px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+table{border-collapse:collapse;width:100%}
+td,th{padding:6px;border-bottom:1px solid var(--line);text-align:start}
+th{font-size:14px;color:var(--mute)}
+td input{min-height:40px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Creador de equipaciones para Wikipedia</h1>
+<p>Diseña cada uniforme, ordénalo por temporada y copia el wikitexto de la plantilla <code>{{Camisetas}}</code> con el mismo formato que los artículos de <a href="https://es.wikipedia.org/wiki/Historia_del_uniforme_del_Club_Deportivo_Guadalajara_(Espa%C3%B1a)">historia del uniforme</a>.</p>
+</div></header>
+
+<main>
+<section><div class="wrap editor">
+  <div class="stage">
+    <div class="kit" id="big"></div>
+    <div class="cap" id="bigcap"></div>
+  </div>
+  <div>
+    <div class="row">
+      <div><label for="f-title">Temporada (título)</label><input type="text" id="f-title" placeholder="2025-26"></div>
+      <div><label for="f-tag">Texto extra (opcional)</label><input type="text" id="f-tag" list="tags" placeholder="Titular, Copa del Rey…"></div>
+      <div><label for="f-sec">Sección</label><select id="f-sec"></select></div>
+    </div>
+    <datalist id="tags"><option>Titular</option><option>Alternativa</option><option>Tercera</option><option>Pretemporada</option><option>Copa del Rey</option><option>Portero</option></datalist>
+    <label class="chk"><input type="checkbox" id="f-link"> Mangas del mismo color y patrón que el cuerpo</label>
+    <div class="parts" id="parts"></div>
+    <p class="note">El patrón es el sufijo del archivo de Commons: <code>_Kappa_whiteborder</code> usa <em>Kit_body_Kappa_whiteborder.png</em>. Busca patrones en <a href="https://commons.wikimedia.org/wiki/Category:Football_kit_templates">Commons: Football kit templates</a>.</p>
+    <div class="acts">
+      <button class="pri" id="b-new">Nueva equipación</button>
+      <button id="b-dup">Duplicar</button>
+      <button id="b-left">← Mover</button>
+      <button id="b-right">Mover →</button>
+      <button id="b-del">Eliminar</button>
+      <button id="b-undo">Deshacer</button>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Tus equipaciones</h2>
+  <div id="list"></div>
+  <p class="note" id="samplenote">Las equipaciones iniciales son de ejemplo; bórralas o impórtalas desde tu artículo.</p>
+</div></section>
+
+<section><div class="wrap out">
+  <div>
+    <h2>Wikitexto</h2>
+    <div class="row">
+      <div><label for="o-tpl">Plantilla</label><select id="o-tpl"><option value="es">Camisetas (es.wikipedia)</option><option value="en">Football kit (en.wikipedia)</option></select></div>
+      <div><label for="o-per">Equipaciones por tabla</label><select id="o-per"><option>6</option><option>7</option><option selected>8</option><option>9</option><option>10</option></select></div>
+    </div>
+    <div class="acts"><button class="pri" id="b-copy">Copiar wikitexto</button></div>
+    <textarea id="code" readonly aria-label="Wikitexto generado" style="margin-top:12px"></textarea>
+  </div>
+  <div>
+    <h2>Importar</h2>
+    <p class="note" style="margin:0 0 10px">Pega el wikitexto de un artículo (o solo algunas plantillas <code>{{Camisetas}}</code>) para editarlo aquí. Las secciones se detectan por los títulos «Uniforme titular», «alternativo» y «Tercer».</p>
+    <textarea id="imp" aria-label="Wikitexto a importar" placeholder="{{Camisetas&#10; | pattern_b = _Kappa_whiteborder&#10; | body = 5F2A80&#10; ..."></textarea>
+    <div class="acts"><button class="pri" id="b-imp">Importar y reemplazar</button><button id="b-add">Importar y añadir</button></div>
+    <p class="note" id="impmsg"></p>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Proveedores y patrocinadores</h2>
+  <div class="scroll"><table class="stack" id="sp"><thead><tr><th>Periodo</th><th>Proveedor</th><th>Patrocinador principal</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="acts"><button id="b-sp">Añadir fila</button><button class="pri" id="b-spcopy">Copiar tabla</button></div>
+  <p class="note">Los proveedores iguales en filas seguidas se combinan con <code>rowspan</code>.</p>
+  <textarea id="spcode" readonly aria-label="Wikitexto de la tabla de proveedores" style="min-height:180px;margin-top:12px"></textarea>
+</div></section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const PARTS=[['la','Manga izquierda','leftarm'],['b','Cuerpo','body'],['ra','Manga derecha','rightarm'],['sh','Pantalón','shorts'],['so','Medias','socks']];
+const SECS=[['t','Uniforme titular'],['a','Uniforme alternativo'],['e','Tercer uniforme y especiales']];
+const FILE={la:'Kit_left_arm',b:'Kit_body',ra:'Kit_right_arm',sh:'Kit_shorts',so:'Kit_socks'};
+const BASE={la:'Kit_left_arm.svg',b:'Kit_body.svg',ra:'Kit_right_arm.svg',sh:'Kit_shorts.svg',so:'Kit_socks_long.svg'};
+const PATS=['_Kappa_whiteborder','_Kappa_purple_border','_Kappa_purple','_Nike_white','_joma_white','_hummelauthentic20w','_umbro_negro','_vneck_with_collar','_old_laced','_shorts','_socks','_bottom_on_white'];
+const fp=f=>'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(f.replace(/ /g,'_'));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hex=v=>{v=String(v||'').trim().replace(/^#/,'');if(/^[0-9a-f]{3}$/i.test(v))v=v.replace(/./g,c=>c+c);return /^[0-9a-f]{6}$/i.test(v)?v.toUpperCase():'FFFFFF'};
+let uid=1;const nid=()=>'k'+Date.now().toString(36)+(uid++);
+const mk=(sec,title,tag,c,p)=>({id:nid(),sec,title,tag,link:false,c:{la:c[0],b:c[1],ra:c[2],sh:c[3],so:c[4]},p:{la:p[0]||'',b:p[1]||'',ra:p[2]||'',sh:p[3]||'',so:p[4]||''}});
+const sample=()=>({sample:true,tpl:'es',per:'8',sel:0,
+ kits:[mk('t','2022-23','',['5F2A80','5F2A80','5F2A80','FFFFFF','5F2A80'],['_Kappa_whiteborder','_Kappa_whiteborder','_Kappa_whiteborder','_shorts','_socks']),
+  mk('t','2023-24','',['FFFFFF','5F2A80','FFFFFF','5F2A80','5F2A80'],['','','','','']),
+  mk('a','2023-24','',['FFFFFF','FFFFFF','FFFFFF','FFFFFF','FFFFFF'],['_Kappa_purple_border','_Kappa_purple_border','_Kappa_purple_border','','']),
+  mk('e','2024-25','Copa del Rey',['111111','111111','111111','111111','111111'],['','','','',''])],
+ sp:[{per:'2022-24',prov:'Kappa',pat:''},{per:'2024-27',prov:'Kappa',pat:''}]});
+let S;
+try{S=JSON.parse(localStorage.getItem('kitmaker')||'null')}catch(e){}
+const hist=[];
+function push(){hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()}
+function save(){try{localStorage.setItem('kitmaker',JSON.stringify(S))}catch(e){}}
+
+// Kit drawing: same layering as the wiki template — colour, Commons pattern, base outline.
+const MASK='<svg class="mask" viewBox="0 0 100 115" aria-hidden="true"><path fill="var(--mbg)" fill-rule="evenodd" d="M0 0H100V115H0Z M37 1Q50 10 63 1L72 3L99 21L91 37L69 27V58H31V27L9 37L1 21L28 3Z M30 60H70L73 92L53 93L50 79L47 93L27 92Z M33 96H45V114H33Z M55 96H67V114H55Z"/><g fill="none" stroke="rgba(0,0,0,.45)" stroke-width=".7"><path d="M37 1Q50 10 63 1L72 3L99 21L91 37L69 27V58H31V27L9 37L1 21L28 3Z M30 60H70L73 92L53 93L50 79L47 93L27 92Z M33 96H45V114H33Z M55 96H67V114H55Z"/><path d="M37 1Q50 13 63 1 M31 27V8 M69 27V8 M33 99H45 M55 99H67"/></g></svg>';
+function kitHTML(k){
+ return PARTS.map(([p])=>`<div class="r-${p}" style="background:#${hex(k.c[p])}">${k.p[p]?`<img class="pat" alt="" src="${esc(fp(FILE[p]+k.p[p]+'.png'))}" onload="this.classList.add('ok')" onerror="this.remove()">`:''}<img class="base" alt="" src="${esc(fp(BASE[p]))}" onerror="this.remove()"></div>`).join('')+MASK;
+}
+const cap=k=>esc(k.title||'—')+(k.tag?'<br><small>'+esc(k.tag)+'</small>':'');
+
+// Probe Commons once: if base images load (outside the sandbox), use the real ones.
+{const im=new Image();im.onload=()=>document.documentElement.classList.add('commons');im.src=fp('Kit_body.svg')}
+
+const cur=()=>S.kits[S.sel];
+function renderEditor(){
+ const k=cur();
+ document.querySelectorAll('.editor input,.editor select,#b-dup,#b-del,#b-left,#b-right').forEach(e=>e.disabled=!k);
+ $('b-new').disabled=false;$('b-undo').disabled=!hist.length;
+ if(!k){$('big').innerHTML='';$('bigcap').textContent='Sin equipaciones';$('parts').innerHTML='';return}
+ $('f-title').value=k.title;$('f-tag').value=k.tag;$('f-sec').value=k.sec;$('f-link').checked=!!k.link;
+ $('parts').innerHTML=PARTS.map(([p,n])=>{const off=k.link&&p!=='b'&&p!=='sh'&&p!=='so';return `<div class="part"><b>${n}</b><input type="color" id="c-${p}" value="#${hex(k.c[p])}" aria-label="Color ${n}" ${off?'disabled':''}><input type="text" id="h-${p}" value="${hex(k.c[p])}" aria-label="Hex ${n}" maxlength="7" ${off?'disabled':''}><input class="pin" type="text" id="p-${p}" list="pats" value="${esc(k.p[p])}" placeholder="patrón (opcional)" aria-label="Patrón ${n}" ${off?'disabled':''}></div>`}).join('')+`<datalist id="pats">${PATS.map(x=>`<option>${x}</option>`).join('')}</datalist>`;
+ drawBig();
+}
+function drawBig(){const k=cur();if(!k)return;$('big').innerHTML=kitHTML(k);$('bigcap').innerHTML=cap(k)}
+function renderList(){
+ $('list').innerHTML=SECS.map(([s,n])=>{const ks=S.kits.map((k,i)=>[k,i]).filter(([k])=>k.sec===s);
+  return `<div class="sec"><h3>${n} <small>${ks.length}</small></h3>${ks.length?`<div class="grid">${ks.map(([k,i])=>`<div class="card${i===S.sel?' on':''}" tabindex="0" role="button" data-i="${i}" aria-label="Editar ${esc(k.title)}"><div class="kit">${kitHTML(k)}</div>${cap(k)}</div>`).join('')}</div>`:'<div class="empty">Ninguna todavía.</div>'}</div>`}).join('');
+ $('samplenote').hidden=!S.sample;
+}
+function kitCode(k){
+ const en=S.tpl==='en',L=[];
+ const t=(k.title||'')+(k.tag?'<br />'+k.tag:'');
+ PARTS.forEach(([p])=>L.push(` | ${("pattern_"+p).padEnd(10)} = ${k.p[p]||''}`));
+ PARTS.forEach(([p,,w])=>L.push(` | ${w.padEnd(8)} = ${hex(k.c[p])}`));
+ L.push(` | ${en?'title   ':'título  '} = ${t}`);
+ return `{{${en?'Football kit':'Camisetas'}\n${L.join('\n')}\n}}`;
+}
+function renderCode(){
+ const per=+S.per||8,out=[];
+ SECS.forEach(([s,n])=>{const ks=S.kits.filter(k=>k.sec===s);if(!ks.length)return;
+  out.push(`<center>\n'''${n}'''\n`);
+  for(let i=0;i<ks.length;i+=per){out.push('{|\n'+ks.slice(i,i+per).map(k=>'|\n'+kitCode(k)).join('\n')+'\n|}\n')}
+  out.push('</center>\n')});
+ $('code').value=out.join('\n');
+ $('o-tpl').value=S.tpl;$('o-per').value=S.per;
+}
+function renderSp(){
+ $('sp').tBodies[0].innerHTML=S.sp.map((r,i)=>`<tr><td><input type="text" id="sp-per-${i}" value="${esc(r.per)}" aria-label="Periodo"></td><td><input type="text" id="sp-prov-${i}" value="${esc(r.prov)}" aria-label="Proveedor"></td><td><input type="text" id="sp-pat-${i}" value="${esc(r.pat)}" aria-label="Patrocinador"></td><td><button data-sd="${i}" aria-label="Quitar fila">✕</button></td></tr>`).join('');
+ spCode();
+}
+function spCode(){
+ const r=S.sp,L=['== Proveedores y patrocinadores ==','{| class="wikitable unsortable" style="text-align:center"','! Periodo !! Proveedor !! Patrocinador principal'];
+ for(let i=0;i<r.length;i++){L.push('|-','| '+r[i].per);
+  if(i>0&&r[i].prov&&r[i].prov===r[i-1].prov){}else{let n=1;while(r[i+n]&&r[i].prov&&r[i+n].prov===r[i].prov)n++;L.push((n>1?`| rowspan="${n}" `:'')+'| '+r[i].prov)}
+  L.push('| '+r[i].pat)}
+ L.push('|}');
+ $('spcode').value=L.join('\n').replace(/^\| \| /gm,'| ');
+}
+function all(){if(S.sel>=S.kits.length)S.sel=S.kits.length-1;if(S.sel<0&&S.kits.length)S.sel=0;renderEditor();renderList();renderCode();renderSp();save()}
+const light=()=>{renderList();renderCode();save()};
+
+// editor events
+let typing=0;
+function editStart(){if(!typing){push();typing=1}clearTimeout(editStart.t);editStart.t=setTimeout(()=>typing=0,800)}
+$('f-sec').innerHTML=SECS.map(([s,n])=>`<option value="${s}">${n}</option>`).join('');
+document.querySelector('.editor').addEventListener('input',e=>{
+ const k=cur();if(!k)return;const id=e.target.id;editStart();S.sample=false;
+ if(id==='f-title')k.title=e.target.value;
+ else if(id==='f-tag')k.tag=e.target.value;
+ else if(id==='f-sec'){k.sec=e.target.value}
+ else if(id==='f-link'){k.link=e.target.checked;sync(k);renderEditor()}
+ else{const [t,p]=id.split('-');
+  if(t==='c'){k.c[p]=hex(e.target.value);$('h-'+p).value=k.c[p]}
+  else if(t==='h'){const v=e.target.value.replace('#','');if(!/^[0-9a-f]{6}$/i.test(v)&&!/^[0-9a-f]{3}$/i.test(v))return;k.c[p]=hex(v);$('c-'+p).value='#'+k.c[p]}
+  else if(t==='p')k.p[p]=e.target.value.trim();
+  if(p==='b'&&k.link)sync(k)}
+ drawBig();light();$('b-undo').disabled=!hist.length;
+});
+function sync(k){if(k.link){k.c.la=k.c.ra=k.c.b;k.p.la=k.p.ra=k.p.b;['la','ra'].forEach(p=>{if($('c-'+p)){$('c-'+p).value='#'+k.c[p];$('h-'+p).value=k.c[p];$('p-'+p).value=k.p[p]}})}}
+$('list').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;S.sel=+c.dataset.i;all()});
+$('list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('card')){e.preventDefault();e.target.click()}});
+$('b-new').onclick=()=>{push();const k=cur(),n=k?JSON.parse(JSON.stringify(k)):mk('t','','',['FFFFFF','FFFFFF','FFFFFF','FFFFFF','FFFFFF'],[]);n.id=nid();n.title=k?nextSeason(k.title):'';n.tag='';S.kits.splice(S.sel+1,0,n);S.sel++;S.sample=false;all();$('f-title').focus()};
+$('b-dup').onclick=()=>{const k=cur();if(!k)return;push();const n=JSON.parse(JSON.stringify(k));n.id=nid();S.kits.splice(S.sel+1,0,n);S.sel++;all()};
+$('b-del').onclick=()=>{if(!cur())return;push();S.kits.splice(S.sel,1);all();toast('Eliminada · puedes deshacer')};
+$('b-undo').onclick=()=>{const h=hist.pop();if(h){S=JSON.parse(h);all()}};
+function move(d){const k=cur();if(!k)return;let j=S.sel+d;while(j>=0&&j<S.kits.length&&S.kits[j].sec!==k.sec)j+=d;if(j<0||j>=S.kits.length)return;push();[S.kits[S.sel],S.kits[j]]=[S.kits[j],S.kits[S.sel]];S.sel=j;all()}
+$('b-left').onclick=()=>move(-1);$('b-right').onclick=()=>move(1);
+function nextSeason(t){const m=String(t||'').match(/^(\d{4})-(\d{2})$/);if(m){const a=+m[1]+1;return a+'-'+String((a+1)%100).padStart(2,'0')}const y=String(t||'').match(/^(\d{4})$/);return y?String(+y[1]+1):''}
+
+// output
+$('o-tpl').onchange=e=>{S.tpl=e.target.value;renderCode();save()};
+$('o-per').onchange=e=>{S.per=e.target.value;renderCode();save()};
+async function copy(id){try{await navigator.clipboard.writeText($(id).value);toast('Copiado')}catch(e){$(id).select();toast('Selecciona y copia con Ctrl+C')}}
+$('b-copy').onclick=()=>copy('code');$('b-spcopy').onclick=()=>copy('spcode');
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1600)}
+
+// import
+function parse(txt){
+ const res=[],marks=[];
+ const re=/uniforme\s+titular|uniforme\s+alternativo|tercer\s+uniforme|home\s+kit|away\s+kit|third\s+kit/gi;let m;
+ while(m=re.exec(txt)){const w=m[0].toLowerCase();marks.push([m.index,/titular|home/.test(w)?'t':/altern|away/.test(w)?'a':'e'])}
+ const tre=/\{\{\s*(Camisetas|Football kit|Equipaci[oó]n)\s*\|([\s\S]*?)\}\}/gi;
+ while(m=tre.exec(txt)){
+  const f={};m[2].split('|').forEach(s=>{const i=s.indexOf('=');if(i>0)f[s.slice(0,i).trim().toLowerCase()]=s.slice(i+1).trim()});
+  let sec='t';for(const [i,s] of marks)if(i<m.index)sec=s;
+  const tt=(f['título']||f['titulo']||f.title||'').split(/<br\s*\/?>/i);
+  const k=mk(sec,tt[0].trim(),(tt[1]||'').trim(),[f.leftarm,f.body,f.rightarm,f.shorts,f.socks].map(hex),[f.pattern_la,f.pattern_b,f.pattern_ra,f.pattern_sh,f.pattern_so||f.pattern_s]);
+  if(/football/i.test(m[1]))S.tpl='en';
+  res.push(k)}
+ const sp=[];const st=txt.match(/Proveedores y patrocinadores[\s\S]*?\{\|([\s\S]*?)\|\}/i);
+ if(st){let prov='';st[1].split(/\n\|-/).slice(1).forEach(r=>{const c=r.split('\n').filter(l=>/^\|[^-}]/.test(l)).map(l=>l.replace(/^\|\s*(rowspan="?(\d+)"?\s*\|)?/,'').trim());if(!c.length)return;const has=c.length>=3;if(has)prov=c[1];sp.push({per:c[0],prov,pat:has?c[2]:(c[1]||'')})})}
+ return {kits:res,sp};
+}
+function doImp(replace){
+ const r=parse($('imp').value);
+ if(!r.kits.length&&!r.sp.length){$('impmsg').textContent='No encontré ninguna plantilla {{Camisetas}} en el texto.';return}
+ push();S.sample=false;
+ if(replace){S.kits=r.kits;S.sel=0;if(r.sp.length)S.sp=r.sp}else{S.kits.push(...r.kits);S.sp.push(...r.sp)}
+ $('impmsg').textContent=`Importadas ${r.kits.length} equipaciones`+(r.sp.length?` y ${r.sp.length} filas de proveedores.`:'.');
+ all();
+}
+$('b-imp').onclick=()=>doImp(true);$('b-add').onclick=()=>doImp(false);
+
+// sponsors
+$('sp').addEventListener('input',e=>{const [,f,i]=e.target.id.split('-');S.sp[+i][f]=e.target.value;spCode();save()});
+$('sp').addEventListener('click',e=>{const b=e.target.closest('[data-sd]');if(!b)return;push();S.sp.splice(+b.dataset.sd,1);renderSp();save()});
+$('b-sp').onclick=()=>{const l=S.sp[S.sp.length-1];S.sp.push({per:l?nextSeason(l.per):'',prov:l?l.prov:'',pat:''});renderSp();save()};
+
+window.claude?.hot?.snapshot?.(()=>S);
+const start=d=>{if(d&&d.kits)S=d;if(!S||!S.kits)S=sample();S.sp=S.sp||[];all()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+<style>.kit .mask{--mbg:var(--panel)}</style>
+</body>
+</html>
